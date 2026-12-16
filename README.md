@@ -68,6 +68,31 @@ OWNER_ID=123456789      # sudah ada
 SESSION_STRING=...       # langkah 3
 ```
 
+## 2b. Cookies YouTube (mengatasi “Sign in to confirm you’re not a bot”)
+
+Bot memakai file cookies Netscape untuk semua panggilan `yt-dlp` (search & download).
+Default lokasinya `./cookies.txt` di folder bot, atau atur `COOKIES_FILE` di `.env`.
+File dibaca ulang tiap request, jadi cukup taruh filenya — **tanpa restart**.
+
+Cara membuat `cookies.txt`:
+
+1. Install ekstensi browser **“Get cookies.txt LOCALLY”** (Chrome/Firefox).
+2. Login ke `https://www.youtube.com` (pakai akun throwaway lebih aman).
+3. Export cookies untuk `youtube.com` dalam format **Netscape**.
+4. Simpan ke `/root/Musicbottg/cookies.txt` (atau path di `COOKIES_FILE`).
+   File ini sudah ada di `.gitignore` — jangan commit / bagikan.
+
+```bash
+# cek file terbaca
+head -3 cookies.txt   # harus mulai dengan # Netscape HTTP Cookie File
+ls -l cookies.txt
+```
+
+Docker: tambahkan `-v "$PWD/cookies.txt:/app/cookies.txt:ro"` saat `docker run`.
+
+Kalau cookies tetap ditolak, export ulang (biasanya kedaluwarsa) atau pakai akun
+lain; YouTube juga bisa memblokir IP datacenter meski cookies valid.
+
 ## 3. Buat session assistant
 
 ```bash

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -72,9 +73,39 @@ async def to_mp3(path: str) -> str:
 
 
 def _cookie_opts() -> dict:
-    if config.COOKIES_FILE.is_file():
-        return {"cookiefile": str(config.COOKIES_FILE)}
+    """Pakai cookies.txt kalau ada (dibaca ulang tiap panggilan → tak perlu restart)."""
+    path = config.COOKIES_FILE
+    try:
+        if path.is_file() and path.stat().st_size > 0:
+            return {"cookiefile": str(path)}
+    except OSError:
+        pass
     return {}
+
+
+def cookies_enabled() -> bool:
+    return bool(_cookie_opts())
+
+
+def _friendly_error(exc: Exception) -> str:
+    """Ubah error bot-check YouTube jadi pesan yang bisa ditindaklanjuti."""
+    msg = str(exc)
+    low = msg.lower()
+    if "sign in to confirm" in low or "not a bot" in low or "confirm you”re not a bot" in low:
+        if cookies_enabled():
+            return (
+                "YouTube minta verifikasi login (bot check) dan cookies.txt ditolak/"
+                "kedaluwarsa. Export ulang cookies YouTube (format Netscape) ke "
+                f"{config.COOKIES_FILE} lalu coba lagi."
+            )
+        return (
+            "YouTube minta verifikasi login (bot check). Tambahkan cookies.txt "
+            "(export cookies youtube.com dari browser, format Netscape) ke "
+            f"{config.COOKIES_FILE} atau set COOKIES_FILE di .env, lalu coba lagi."
+        )
+    if "cookies" in low and "could not" in low:
+        return f"File cookies tidak bisa dibaca ({config.COOKIES_FILE}): {msg}"
+    return msg
 
 
 def _base_opts() -> dict:
@@ -90,18 +121,22 @@ def _base_opts() -> dict:
         "nocheckcertificate": True,
     }
     opts.update(_cookie_opts())
+    # yt-dlp 2025.11+ butuh JS runtime untuk menyelesaikan challenge YouTube.
+    if shutil.which("node"):
+        opts["js_runtimes"] = {"node": {}}
     return opts
 
 
-SEARCH_OPTS = {
-    **_base_opts(),
-    "extract_flat": "in_playlist",
-    "skip_download": True,
-}
+def _search_opts() -> dict:
+    return {
+        **_base_opts(),
+        "extract_flat": "in_playlist",
+        "skip_download": True,
+    }
 
 
 def _search_sync(query: str, limit: int) -> list[Track]:
-    opts = dict(SEARCH_OPTS)
+    opts = _search_opts()
     target = query if is_url(query) else f"ytsearch{limit}:{query}"
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(target, download=False)
@@ -138,7 +173,7 @@ async def search(query: str, limit: int | None = None) -> list[Track]:
         return await asyncio.to_thread(_search_sync, query.strip(), limit)
     except Exception as exc:  # yt-dlp melempar banyak tipe error
         log.warning("search failed for %r: %s", query, exc)
-        raise DownloadError(str(exc)) from exc
+        raise DownloadError(_friendly_error(exc)) from exc
 
 
 def _find_cached(video_id: str, is_video: bool = False) -> Path | None:
@@ -249,7 +284,7 @@ async def download(
             return path
         except Exception as exc:
             log.warning("download failed for %s: %s", track.id, exc)
-            raise DownloadError(str(exc)) from exc
+            raise DownloadError(_friendly_error(exc)) from exc
 
 
 class _slot:

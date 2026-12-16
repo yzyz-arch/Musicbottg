@@ -47,6 +47,8 @@ UPDATES_CHANNEL = os.environ.get("UPDATES_CHANNEL", "")
 DOWNLOAD_DIR = Path(os.environ.get("DOWNLOAD_DIR", BASE_DIR / "downloads")).expanduser()
 DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data")).expanduser()
 COOKIES_FILE = Path(os.environ.get("COOKIES_FILE", BASE_DIR / "cookies.txt")).expanduser()
+if not COOKIES_FILE.is_absolute():
+    COOKIES_FILE = BASE_DIR / COOKIES_FILE
 
 MAX_DURATION = _int("MAX_DURATION", 3 * 60 * 60)      # detik per track
 MAX_FILESIZE = _int("MAX_FILESIZE", 200 * 1024 * 1024)
