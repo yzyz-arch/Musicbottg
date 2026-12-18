@@ -37,7 +37,8 @@ HELP = (
     "<b>🛠 Admin</b>\n"
     "<code>/auth</code> <code>/unauth</code> — izinkan user lain kontrol\n"
     "<code>/sudoers</code> — daftar user diizinkan\n"
-    "<code>/stats</code> — statistik bot\n\n"
+    "<code>/stats</code> — statistik bot\n"
+    "<code>/cookies</code> — atur cookies YouTube (owner)\n\n"
     "Kontrol musik cuma bisa dipakai admin grup atau user yang di-<i>auth</i>."
 )
 

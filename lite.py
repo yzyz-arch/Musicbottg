@@ -14,6 +14,7 @@ from pathlib import Path
 
 import aiohttp
 import config
+import cookies_util
 import database as db
 import strings as S
 from downloader import DownloadError, Track, download, search, to_mp3
@@ -428,6 +429,73 @@ def register(bot: LiteBot) -> None:
         if msg.from_user:
             lines.append(f"👤 <b>User</b>: <code>{msg.from_user.id}</code>")
         await msg.reply_text("\n".join(lines), parse_mode=HTML)
+
+    @bot.on_message(["cookies", "cookie"])
+    async def cmd_cookies(msg: Message) -> None:
+        uid = msg.from_user.id if msg.from_user else 0
+        if not cookies_util.is_owner(uid):
+            await msg.reply_text(S.OWNER_ONLY, parse_mode=HTML)
+            return
+
+        parts = msg.text.split(None, 1)
+        args = parts[1].strip() if len(parts) > 1 else ""
+
+        if args and cookies_util.wants_clear(args):
+            try:
+                removed = cookies_util.clear_cookies()
+            except ValueError as exc:
+                await msg.reply_text(f"❌ {esc(str(exc))}", parse_mode=HTML)
+                return
+            await msg.reply_text(
+                "🗑 Cookies dihapus." if removed else "ℹ️ Belum ada cookies untuk dihapus.",
+                parse_mode=HTML,
+            )
+            return
+
+        doc_raw = None
+        if msg.raw.get("document"):
+            doc_raw = msg.raw
+        elif msg.reply_to_message and msg.reply_to_message.raw.get("document"):
+            doc_raw = msg.reply_to_message.raw
+
+        text = args
+        if doc_raw is not None:
+            doc = doc_raw["document"]
+            try:
+                info = await bot.call("getFile", file_id=doc["file_id"])
+                file_path = info["file_path"]
+                assert bot.session is not None
+                url = f"https://api.telegram.org/file/bot{bot.token}/{file_path}"
+                async with bot.session.get(url, timeout=60) as resp:
+                    raw_bytes = await resp.read()
+                text = raw_bytes.decode("utf-8", errors="replace")
+            except Exception as exc:
+                await msg.reply_text(
+                    f"❌ Gagal baca dokumen: <code>{esc(str(exc)[:150])}</code>",
+                    parse_mode=HTML,
+                )
+                return
+
+        if not text.strip():
+            await msg.reply_text(cookies_util.status_text(), parse_mode=HTML)
+            return
+
+        try:
+            count = cookies_util.save_cookies(text)
+        except ValueError as exc:
+            await msg.reply_text(f"❌ {exc}", parse_mode=HTML)
+            return
+
+        await msg.reply_text(cookies_util.success_text(count), parse_mode=HTML)
+        # hapus pesan berisi cookies biar tidak tersisa di riwayat chat
+        targets = [msg]
+        if msg.reply_to_message is not None:
+            targets.append(msg.reply_to_message)
+        for target in targets:
+            try:
+                await target.delete()
+            except Exception:
+                pass
 
     @bot.on_message(["song", "play", "vplay", "download", "dl"])
     async def cmd_song(msg: Message) -> None:

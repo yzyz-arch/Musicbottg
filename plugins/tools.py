@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 
 import config
+import cookies_util
+import strings as S
 from downloader import cleanup_cache
 from pyrogram import Client, filters
 from pyrogram.types import Message
@@ -37,3 +39,64 @@ async def cache_cmd(client: Client, message: Message) -> None:
         f"💾 Sisa cache: <code>{human_bytes(total)}</code>",
         parse_mode=HTML,
     )
+
+
+@Client.on_message(filters.command(["cookies", "cookie"]))
+async def cookies_cmd(client: Client, message: Message) -> None:
+    """Kelola cookies YouTube (owner): status / simpan / hapus."""
+    uid = message.from_user.id if message.from_user else 0
+    if not cookies_util.is_owner(uid):
+        await message.reply_text(S.OWNER_ONLY, parse_mode=HTML)
+        return
+
+    parts = (message.text or "").split(None, 1)
+    args = parts[1].strip() if len(parts) > 1 else ""
+
+    if args and cookies_util.wants_clear(args):
+        try:
+            removed = cookies_util.clear_cookies()
+        except ValueError as exc:
+            await message.reply_text(f"❌ {esc(str(exc))}", parse_mode=HTML)
+            return
+        txt = "🗑 Cookies dihapus." if removed else "ℹ️ Belum ada cookies untuk dihapus."
+        await message.reply_text(txt, parse_mode=HTML)
+        return
+
+    doc_msg = None
+    if message.document:
+        doc_msg = message
+    elif message.reply_to_message and message.reply_to_message.document:
+        doc_msg = message.reply_to_message
+
+    text = args
+    if doc_msg is not None:
+        try:
+            data = await client.download_media(doc_msg, in_memory=True)
+            raw = data.getvalue() if hasattr(data, "getvalue") else bytes(data)
+            text = raw.decode("utf-8", errors="replace")
+        except Exception as exc:
+            await message.reply_text(
+                f"❌ Gagal baca dokumen: <code>{esc(str(exc)[:150])}</code>",
+                parse_mode=HTML,
+            )
+            return
+
+    if not text.strip():
+        await message.reply_text(cookies_util.status_text(), parse_mode=HTML)
+        return
+
+    try:
+        count = cookies_util.save_cookies(text)
+    except ValueError as exc:
+        await message.reply_text(f"❌ {exc}", parse_mode=HTML)
+        return
+
+    await message.reply_text(cookies_util.success_text(count), parse_mode=HTML)
+    # hapus pesan berisi cookies biar tidak tersisa di riwayat chat
+    for msg in (message, doc_msg):
+        if msg is None:
+            continue
+        try:
+            await msg.delete()
+        except Exception:
+            pass

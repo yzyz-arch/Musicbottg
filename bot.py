@@ -42,6 +42,7 @@ COMMANDS = [
     BotCommand("loop", "Mode ulang"),
     BotCommand("volume", "Atur volume"),
     BotCommand("auth", "Izinkan user kontrol"),
+    BotCommand("cookies", "Kelola cookies YouTube (owner)"),
     BotCommand("help", "Bantuan"),
 ]
 

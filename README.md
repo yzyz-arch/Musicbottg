@@ -93,6 +93,22 @@ Docker: tambahkan `-v "$PWD/cookies.txt:/app/cookies.txt:ro"` saat `docker run`.
 Kalau cookies tetap ditolak, export ulang (biasanya kedaluwarsa) atau pakai akun
 lain; YouTube juga bisa memblokir IP datacenter meski cookies valid.
 
+### Update cookies lewat bot (khusus owner)
+
+Kalau bot sudah jalan, cookies bisa diganti tanpa SSH — cukup chat bot (lebih aman di DM):
+
+| Perintah | Fungsi |
+|---|---|
+| `/cookies` | cek status cookies (jumlah, ukuran, lokasi) |
+| `/cookies name=value; name2=value2` | simpan dari string cookie / header `Cookie:` |
+| kirim file `cookies.txt` + caption `/cookies` | simpan dari file Netscape |
+| reply file `cookies.txt` dengan `/cookies` | simpan dari file yang di-reply |
+| `/cookies hapus` | hapus cookies |
+
+Hanya `OWNER_ID` dan `SUDO_USERS` yang diizinkan. File ditulis ke `COOKIES_FILE`
+(permission `600`) dan langsung dipakai tanpa restart; pesan berisi cookies dihapus
+otomatis setelah tersimpan (best-effort, perlu hak hapus pesan di grup).
+
 ## 3. Buat session assistant
 
 ```bash
