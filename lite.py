@@ -154,6 +154,13 @@ class LiteBot:
         try:
             if "message" in update:
                 msg = Message(self, update["message"])
+                if msg.from_user and (not self.me or msg.from_user.id != self.me.id):
+                    try:
+                        await db.add_user(
+                            msg.from_user.id, msg.from_user.first_name, msg.from_user.username
+                        )
+                    except Exception:
+                        pass
                 text = msg.text or ""
                 cmd = None
                 if text.startswith("/"):
@@ -544,6 +551,54 @@ def register(bot: LiteBot) -> None:
             await msg.reply_text(S.UNAUTH_OK.format(user=target), parse_mode=HTML)
         else:
             await msg.reply_text("ℹ️ User itu nggak ada di daftar auth.", parse_mode=HTML)
+
+    @bot.on_message(["broadcast", "bc"])
+    async def cmd_broadcast(msg: Message) -> None:
+        uid = msg.from_user.id if msg.from_user else 0
+        if not await is_sudo_lite(uid):
+            await msg.reply_text(S.OWNER_ONLY, parse_mode=HTML)
+            return
+        parts = msg.text.split(None, 1)
+        args = parts[1].strip() if len(parts) > 1 else ""
+        reply_raw = msg.raw.get("reply_to_message")
+        if not args and not reply_raw:
+            await msg.reply_text(S.BROADCAST_USAGE, parse_mode=HTML)
+            return
+
+        targets = [u for u in await db.all_user_ids() if u != uid]
+        if not targets:
+            await msg.reply_text(S.BROADCAST_EMPTY, parse_mode=HTML)
+            return
+
+        status = await msg.reply_text(
+            S.BROADCAST_START.format(done=0, total=len(targets)), parse_mode=HTML
+        )
+        ok = fail = 0
+        for i, target in enumerate(targets, 1):
+            try:
+                if reply_raw:
+                    await bot.call(
+                        "copyMessage",
+                        chat_id=target,
+                        from_chat_id=msg.chat.id,
+                        message_id=reply_raw["message_id"],
+                    )
+                else:
+                    await bot.call("sendMessage", chat_id=target, text=args)
+                ok += 1
+            except Exception as exc:
+                fail += 1
+                log.debug("broadcast gagal ke %s: %s", target, exc)
+            if i % 20 == 0 or i == len(targets):
+                try:
+                    await status.edit_text(
+                        S.BROADCAST_START.format(done=i, total=len(targets)), parse_mode=HTML
+                    )
+                except Exception:
+                    pass
+        await status.edit_text(
+            S.BROADCAST_DONE.format(ok=ok, fail=fail, total=len(targets)), parse_mode=HTML
+        )
 
     @bot.on_message(["cookies", "cookie"])
     async def cmd_cookies(msg: Message) -> None:

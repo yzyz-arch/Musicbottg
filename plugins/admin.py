@@ -103,3 +103,46 @@ async def stats_cmd(client: Client, message: Message) -> None:
         ),
         parse_mode=HTML,
     )
+
+
+@Client.on_message(filters.command(["broadcast", "bc"]))
+async def broadcast_cmd(client: Client, message: Message) -> None:
+    """Broadcast pesan/reply ke semua user bot (owner/sudo)."""
+    if not await is_sudo(message.from_user.id):
+        await message.reply_text(S.OWNER_ONLY, parse_mode=HTML)
+        return
+    parts = (message.text or "").split(None, 1)
+    args = parts[1].strip() if len(parts) > 1 else ""
+    reply = message.reply_to_message
+    if not args and not reply:
+        await message.reply_text(S.BROADCAST_USAGE, parse_mode=HTML)
+        return
+
+    targets = [u for u in await db.all_user_ids() if u != message.from_user.id]
+    if not targets:
+        await message.reply_text(S.BROADCAST_EMPTY, parse_mode=HTML)
+        return
+
+    status = await message.reply_text(
+        S.BROADCAST_START.format(done=0, total=len(targets)), parse_mode=HTML
+    )
+    ok = fail = 0
+    for i, target in enumerate(targets, 1):
+        try:
+            if reply is not None:
+                await client.copy_message(target, message.chat.id, reply.id)
+            else:
+                await client.send_message(target, args)
+            ok += 1
+        except Exception as exc:
+            fail += 1
+        if i % 20 == 0 or i == len(targets):
+            try:
+                await status.edit_text(
+                    S.BROADCAST_START.format(done=i, total=len(targets)), parse_mode=HTML
+                )
+            except Exception:
+                pass
+    await status.edit_text(
+        S.BROADCAST_DONE.format(ok=ok, fail=fail, total=len(targets)), parse_mode=HTML
+    )

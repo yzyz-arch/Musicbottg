@@ -86,6 +86,11 @@ async def add_user(user_id: int, name: str | None, username: str | None) -> None
     )
 
 
+async def all_user_ids() -> list[int]:
+    rows = await _fetchall("SELECT user_id FROM users ORDER BY seen_at DESC")
+    return [int(row[0]) for row in rows]
+
+
 async def bump(key: str, amount: int = 1) -> None:
     async with aiosqlite.connect(_path) as db:
         await db.execute(

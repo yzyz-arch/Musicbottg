@@ -38,7 +38,8 @@ HELP = (
     "<code>/auth</code> <code>/unauth</code> — izinkan user lain kontrol\n"
     "<code>/sudoers</code> — daftar user diizinkan\n"
     "<code>/stats</code> — statistik bot\n"
-    "<code>/cookies</code> — atur cookies YouTube (owner)\n\n"
+    "<code>/cookies</code> — atur cookies YouTube (owner)\n"
+    "<code>/broadcast</code> — kirim pengumuman ke semua user (owner)\n\n"
     "Kontrol musik cuma bisa dipakai admin grup atau user yang di-<i>auth</i>."
 )
 
@@ -101,3 +102,18 @@ STATS = (
     "📡 Aktif VC: <code>{active}</code>\n"
     "🏓 Ping: <code>{ping} ms</code>"
 )
+BROADCAST_USAGE = (
+    "📣 <b>Broadcast</b>\n\n"
+    "• <code>/broadcast &lt;pesan&gt;</code> — kirim pesan teks ke semua user bot\n"
+    "• Reply pesan (teks/foto/video/dokumen) dengan <code>/broadcast</code> — "
+    "salin pesan itu ke semua user\n\n"
+    "Khusus owner / sudo."
+)
+BROADCAST_START = "📣 Mengirim broadcast… <code>{done}/{total}</code>"
+BROADCAST_DONE = (
+    "✅ <b>Broadcast selesai</b>\n"
+    "📨 Terkirim: <code>{ok}</code>\n"
+    "❌ Gagal: <code>{fail}</code>\n"
+    "👥 Total: <code>{total}</code>"
+)
+BROADCAST_EMPTY = "📭 Belum ada user lain yang bisa dikirimi broadcast."
