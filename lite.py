@@ -430,6 +430,121 @@ def register(bot: LiteBot) -> None:
             lines.append(f"👤 <b>User</b>: <code>{msg.from_user.id}</code>")
         await msg.reply_text("\n".join(lines), parse_mode=HTML)
 
+    async def is_sudo_lite(uid: int) -> bool:
+        return bool(uid) and (
+            uid == config.OWNER_ID
+            or uid in config.SUDO_USERS
+            or await db.is_global_auth(uid)
+        )
+
+    async def is_group_admin_lite(chat_id: int, uid: int) -> bool:
+        if chat_id > 0:
+            return False
+        try:
+            member = await bot.call("getChatMember", chat_id=chat_id, user_id=uid)
+        except Exception:
+            return False
+        if member.get("status") in ("creator", "administrator"):
+            return True
+        priv = member.get("privileges") or {}
+        return bool(priv.get("can_manage_video_chats"))
+
+    async def can_control_lite(chat_id: int, uid: int) -> bool:
+        if await is_sudo_lite(uid):
+            return True
+        if await is_group_admin_lite(chat_id, uid):
+            return True
+        return await db.is_auth(chat_id, uid)
+
+    def _target_id(msg: Message) -> int | None:
+        reply = msg.reply_to_message
+        if reply and reply.from_user:
+            return reply.from_user.id
+        parts = msg.text.split()
+        if len(parts) > 1 and parts[1].lstrip("-").isdigit():
+            return int(parts[1])
+        return None
+
+    @bot.on_message(["stats"])
+    async def cmd_stats(msg: Message) -> None:
+        uid = msg.from_user.id if msg.from_user else 0
+        if not await is_sudo_lite(uid):
+            await msg.reply_text(S.OWNER_ONLY, parse_mode=HTML)
+            return
+        data = await db.stats()
+        ping = 0.0
+        try:
+            t0 = time.perf_counter()
+            await bot.call("getMe")
+            ping = (time.perf_counter() - t0) * 1000
+        except Exception:
+            pass
+        await msg.reply_text(
+            S.STATS.format(
+                chats=data.get("chats", 0),
+                users=data.get("users", 0),
+                played=data.get("played", 0),
+                downloads=data.get("downloads", 0),
+                active=0,
+                ping=f"{ping:.0f}",
+            ),
+            parse_mode=HTML,
+        )
+
+    @bot.on_message(["sudoers", "authlist"])
+    async def cmd_sudoers(msg: Message) -> None:
+        chat_id = msg.chat.id
+        users = await db.list_auth(chat_id if chat_id < 0 else 0)
+        if not users:
+            await msg.reply_text(S.NO_AUTHED, parse_mode=HTML)
+            return
+        rows = "\n".join(f"• <code>{uid}</code>" for uid in users)
+        await msg.reply_text(S.AUTH_LIST.format(rows=rows), parse_mode=HTML)
+
+    @bot.on_message(["auth", "allow"])
+    async def cmd_auth(msg: Message) -> None:
+        chat_id = msg.chat.id
+        uid = msg.from_user.id if msg.from_user else 0
+        if chat_id > 0:
+            await msg.reply_text("Pakai di grup ya.", parse_mode=HTML)
+            return
+        if not await can_control_lite(chat_id, uid):
+            await msg.reply_text(S.NO_PERM, parse_mode=HTML)
+            return
+        target = _target_id(msg)
+        if not target:
+            await msg.reply_text(
+                "❌ Reply user atau tulis ID-nya. Contoh: <code>/auth 12345678</code>",
+                parse_mode=HTML,
+            )
+            return
+        await db.add_auth(chat_id, target, uid)
+        name = str(target)
+        reply = msg.reply_to_message
+        if reply and reply.from_user:
+            name = reply.from_user.first_name or str(target)
+        await msg.reply_text(S.AUTH_OK.format(user=esc(name)), parse_mode=HTML)
+
+    @bot.on_message(["unauth", "disallow"])
+    async def cmd_unauth(msg: Message) -> None:
+        chat_id = msg.chat.id
+        uid = msg.from_user.id if msg.from_user else 0
+        if chat_id > 0:
+            await msg.reply_text("Pakai di grup ya.", parse_mode=HTML)
+            return
+        if not await can_control_lite(chat_id, uid):
+            await msg.reply_text(S.NO_PERM, parse_mode=HTML)
+            return
+        target = _target_id(msg)
+        if not target:
+            await msg.reply_text("❌ Reply user atau tulis ID-nya.", parse_mode=HTML)
+            return
+        removed = await db.remove_auth(chat_id, target)
+        if removed:
+            await msg.reply_text(S.UNAUTH_OK.format(user=target), parse_mode=HTML)
+        else:
+            await msg.reply_text("ℹ️ User itu nggak ada di daftar auth.", parse_mode=HTML)
+
     @bot.on_message(["cookies", "cookie"])
     async def cmd_cookies(msg: Message) -> None:
         uid = msg.from_user.id if msg.from_user else 0

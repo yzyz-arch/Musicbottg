@@ -105,7 +105,7 @@ async def can_control(client: Client, chat_id: int, user_id: int) -> bool:
         return True
     if await is_group_admin(client, chat_id, user_id):
         return True
-    return await db.is_chat_auth(chat_id, user_id)
+    return await db.is_auth(chat_id, user_id)
 
 
 # ── Chat / assistant helpers ────────────────────────────────────────────
